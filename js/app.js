@@ -20,7 +20,7 @@ const T = {
  fr: { bracelet:'Bracelet', lang:'Langue', cur:'Devise', cart:'Panier', admin:'Espace privé', type:'Type de bracelet', type_bras:'Bras', type_cheviliere:'Chevillère', type_pour_rien:'Pour reins',
   mat:'Matière', mat_fil:'En fil', mat_acier:'En acier inoxydable', mat_pierre:'En pierre naturelle', mat_argent925:'En argent 925', mat_or:'En or', mat_cuir:'Cuir',
   price:'Prix', min:'Min', max:'Max', gender:'Genre', gen_femme:'Femme', gen_homme:'Homme', gen_enfant:'Enfant', gift:'Idéal cadeau', apply:'Valider', reset:'Réinitialiser',
-  instock:'En stock', outstock:'Rupture de stock', add:'Ajouter au panier', remove:'Retirer', empty:'Aucune annonce ne correspond à ces filtres.', color:'Couleur', size:'Taille', qty:'Quantité',
+  details:'Détails',cmd:'Commander',img:'Photo',instock:'En stock', outstock:'Rupture de stock', add:'Ajouter au panier', remove:'Retirer', empty:'Aucune annonce ne correspond à ces filtres.', color:'Couleur', size:'Taille', qty:'Quantité',
   order:'Passer la commande', back:'Retour aux annonces', similar:'Annonces similaires', total:'Total', article:'Article', unit:'Prix unitaire', line:'Sous-total', del:'Supprimer', validate:'Valider la commande',
   cartempty:'Votre panier est vide.', name:'Nom complet', phone:"Téléphone (appel)", wa:'Numéro WhatsApp', email:'E-mail', country:'Pays', region:'Région', address:'Adresse de livraison', shipping:'Livraison / expédition', grand:'Total à payer',
   send:'Valider', close:'Fermer', ok:'Commande enregistrée ! Numéro :', okmsg:'Un e-mail de confirmation vous a été envoyé. Gardez votre numéro de commande.', choose:'Choisir…', err:'Une erreur est survenue. Réessayez.',
@@ -28,12 +28,13 @@ const T = {
  en: { bracelet:'Bracelet', lang:'Language', cur:'Currency', cart:'Cart', admin:'Private area', type:'Bracelet type', type_bras:'Wrist', type_cheviliere:'Anklet', type_pour_rien:'Waist',
   mat:'Material', mat_fil:'Thread', mat_acier:'Stainless steel', mat_pierre:'Natural stone', mat_argent925:'925 silver', mat_or:'Gold', mat_cuir:'Leather',
   price:'Price', min:'Min', max:'Max', gender:'Gender', gen_femme:'Women', gen_homme:'Men', gen_enfant:'Kids', gift:'Gift idea', apply:'Apply', reset:'Reset',
-  instock:'In stock', outstock:'Out of stock', add:'Add to cart', remove:'Remove', empty:'No listing matches these filters.', color:'Color', size:'Size', qty:'Quantity',
+  details:'Details',cmd:'Order now',img:'Photo',instock:'In stock', outstock:'Out of stock', add:'Add to cart', remove:'Remove', empty:'No listing matches these filters.', color:'Color', size:'Size', qty:'Quantity',
   order:'Place order', back:'Back to listings', similar:'Similar listings', total:'Total', article:'Item', unit:'Unit price', line:'Subtotal', del:'Delete', validate:'Confirm order',
   cartempty:'Your cart is empty.', name:'Full name', phone:'Phone (calls)', wa:'WhatsApp number', email:'Email', country:'Country', region:'Region', address:'Delivery address', shipping:'Delivery / shipping', grand:'Total to pay',
   send:'Confirm', close:'Close', ok:'Order saved! Number:', okmsg:'A confirmation email has been sent. Keep your order number.', choose:'Choose…', err:'Something went wrong. Please retry.',
   tag:'Exceptional bracelets, handcrafted in Cameroon.',since:'Since 2016',about:'Handmade jewelry crafted in Cameroon since 2016.', contact:'Customer service', links:'Information', legal:'Legal notice, terms and privacy', rights:'All rights reserved.', deliv:'Delivery: Littoral 1,000 FCFA · Centre 1,500 FCFA · other regions 2,000 FCFA · international 10,000 FCFA.' }
 };
+let Z = [], OPEN = false;
 let lang = ld('lang','fr'), cur = ld('cur','XAF_C'), cart = ld('cart',[]), P = [];
 let F = { type:[], mat:[], gen:[], gift:false, min:'', max:'' };
 const t = k => T[lang][k] || k;
@@ -54,7 +55,7 @@ function header() {
   <a class="btn sm" href="#/cart">${t('cart')} (${cart.reduce((a,i)=>a+i.qty,0)})</a><a class="btn sm" href="#/admin">${t('admin')}</a></nav>`;
   $('#ft').innerHTML = `<div class="fg"><div><h4>Atelier Bogne</h4><p>${t('about')}</p></div>
   <div><h4>${t('contact')}</h4><a href="https://wa.me/${esc(CFG.whatsapp)}" rel="noopener">WhatsApp : +${esc(CFG.whatsapp)}</a><a href="mailto:${esc(CFG.email)}">${esc(CFG.email)}</a><p>${t('deliv')}</p></div>
-  <div><h4>${t('links')}</h4><a href="#/legal">${t('legal')}</a><a href="#/admin">${t('admin')}</a></div></div><p class="mut" style="text-align:center;margin-top:1.5rem">© 2016–${new Date().getFullYear()} Atelier Bogne. ${t('rights')}</p>`;
+  <div><h4>${t('links')}</h4><a href="#/legal">${t('legal')}</a><a href="#/admin">${t('admin')}</a></div></div><p class="mut copy">© 2016–${new Date().getFullYear()} Atelier Bogne. ${t('rights')}</p>`;
   document.documentElement.lang = lang;
 }
 
@@ -68,7 +69,8 @@ function card(p) {
   return `<article class="card"><a href="#/p/${esc(p.id)}">${img(p)?`<img src="${safeUrl(img(p))}" alt="${esc(p.name)}" loading="lazy">`:'<div class="ph"></div>'}</a>
   <div class="in"><h3>${esc(p.name)}</h3><p class="mut">${t('mat_'+p.material)}</p><p class="pr">${fmt(p.price)}</p>
   <p class="${p.stock>0?'ok':'no'}">${p.stock>0?t('instock'):t('outstock')}</p>
-  <button class="btn sm" data-a="tog" data-id="${esc(p.id)}" ${p.stock<1&&!inCart(p.id)?'disabled':''}>${inCart(p.id)?t('remove'):t('add')}</button></div></article>`;
+  <div class="acts"><div class="two2"><button class="btn sm alt" data-a="tog" data-id="${esc(p.id)}" ${p.stock<1&&!inCart(p.id)?'disabled':''}>${inCart(p.id)?t('remove'):t('add')}</button><a class="btn sm alt" href="#/p/${esc(p.id)}">${t('details')}</a></div>
+  <button class="btn cmd" data-a="cmd" data-id="${esc(p.id)}" ${p.stock<1?'disabled':''}>${t('cmd')}</button></div></div></article>`;
 }
 function home() {
   const mats = MATS.filter(m => P.some(p => p.material === m));
@@ -94,7 +96,7 @@ function detail(id) {
    ${p.colors?.length?`<div class="fld"><label for="col">${t('color')}</label><select id="col">${p.colors.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div>`:''}
    ${p.sizes?.length?`<div class="fld"><label for="siz">${t('size')}</label><select id="siz">${p.sizes.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div>`:''}
    ${max?`<div class="fld"><label for="qty">${t('qty')}</label><select id="qty">${Array.from({length:max},(_,i)=>`<option>${i+1}</option>`).join('')}</select></div>`:''}
-   <div class="row"><button class="btn" data-a="addd" data-id="${esc(p.id)}" ${max?'':'disabled'}>${t('add')}</button><button class="btn" data-a="go" ${cart.length?'':'disabled'}>${t('order')}</button><a class="btn alt" href="#/">${t('back')}</a></div></div></div>
+   <div class="row"><button class="btn" data-a="addd" data-id="${esc(p.id)}" ${max?'':'disabled'}>${t('add')}</button><button class="btn cmd" data-a="go" ${cart.length?'':'disabled'}>${t('order')}</button><a class="btn alt" href="#/">${t('back')}</a></div></div></div>
    <h2>${t('similar')}</h2><div class="grid">${sim.map(card).join('')}</div></div>`;
 }
 function cartPage() {
@@ -102,12 +104,13 @@ function cartPage() {
   if (!cart.length) { $('#app').innerHTML = `<div class="wrap"><h1>${t('cart')}</h1><p>${t('cartempty')}</p><a class="btn" href="#/">${t('back')}</a></div>`; return; }
   let sum = 0;
   const rows = cart.map((i, n) => { const p = get(i.id), max = Math.max(1, Math.min(p.stock, 20)), l = p.price * i.qty; sum += l;
-    return `<tr><td>${esc(p.name)}</td><td>${p.colors?.length?`<select data-c="${n}" data-k="color">${p.colors.map(c=>`<option ${c===i.color?'selected':''}>${esc(c)}</option>`).join('')}</select>`:'–'}</td>
+    return `<tr><td>${img(p)?`<img class="cimg" src="${safeUrl(img(p))}" alt="${esc(p.name)}">`:'<div class="ph cimg"></div>'}</td><td>${esc(p.name)}</td><td>${p.colors?.length?`<select data-c="${n}" data-k="color">${p.colors.map(c=>`<option ${c===i.color?'selected':''}>${esc(c)}</option>`).join('')}</select>`:'–'}</td>
     <td>${p.sizes?.length?`<select data-c="${n}" data-k="size">${p.sizes.map(c=>`<option ${c===i.size?'selected':''}>${esc(c)}</option>`).join('')}</select>`:'–'}</td>
     <td><select data-c="${n}" data-k="qty">${Array.from({length:max},(_,k)=>`<option ${k+1===i.qty?'selected':''}>${k+1}</option>`).join('')}</select></td>
     <td>${fmt(p.price)}</td><td>${fmt(l)}</td><td><button class="btn alt sm" data-a="del" data-n="${n}">${t('del')}</button></td></tr>`; }).join('');
-  $('#app').innerHTML = `<div class="wrap"><h1>${t('cart')}</h1><div class="tw"><table><thead><tr><th>${t('article')}</th><th>${t('color')}</th><th>${t('size')}</th><th>${t('qty')}</th><th>${t('unit')}</th><th>${t('line')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  $('#app').innerHTML = `<div class="wrap"><h1>${t('cart')}</h1><div class="tw"><table><thead><tr><th>${t('img')}</th><th>${t('article')}</th><th>${t('color')}</th><th>${t('size')}</th><th>${t('qty')}</th><th>${t('unit')}</th><th>${t('line')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
    <p class="tot">${t('total')} : ${fmt(sum)}</p><div class="row"><button class="btn" data-a="checkout">${t('validate')}</button><a class="btn alt" href="#/">${t('back')}</a></div></div>`;
+  if (OPEN) { OPEN = false; checkout(); }
 }
 function legal() {
   $('#app').innerHTML = `<div class="wrap"><h1>${t('legal')}</h1><p><b>Atelier Bogne</b> – Cameroun – ${esc(CFG.email)}</p>
@@ -117,29 +120,42 @@ function legal() {
 
 /* ---------- Commande ---------- */
 function checkout() {
-  const m = $('#modal'); m.hidden = false;
-  m.innerHTML = `<div class="box" role="dialog" aria-modal="true"><h2>${t('validate')}</h2><form id="of" autocomplete="on">
+  const m = $('#modal'); m.hidden = false; T0 = Date.now(); TS = '';
+  const cs = Z.filter(z => z.kind === 'country'), rs = Z.filter(z => z.kind === 'region');
+  const ph = (n, l, ac) => `<div class="fld"><label>${l}<span class="phin"><b class="dial">+</b><input name="${n}" type="tel" inputmode="numeric" required pattern="[0-9 ]{6,14}" maxlength="16" ${ac}></span></label></div>`;
+  m.innerHTML = `<div class="box" role="dialog" aria-modal="true"><h2>${t('validate')}</h2>${cs.length ? '' : `<p class="msg">${t('err')}</p>`}<form id="of" autocomplete="on">
    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+   <div class="fld"><label>${t('country')}<select name="country" required><option value="">${t('choose')}</option>${cs.map(c => `<option>${esc(c.name)}</option>`).join('')}</select></label></div>
+   <div class="fld" id="rg" hidden><label>${t('region')}<select name="region"><option value="">${t('choose')}</option>${rs.map(c => `<option>${esc(c.name)}</option>`).join('')}</select></label></div>
    <div class="fld"><label>${t('name')}<input name="name" required minlength="2" maxlength="100" autocomplete="name"></label></div>
-   <div class="fld"><label>${t('phone')}<input name="phone" type="tel" required pattern="\\+?[0-9 ]{8,16}" autocomplete="tel"></label></div>
-   <div class="fld"><label>${t('wa')}<input name="whatsapp" type="tel" required pattern="\\+?[0-9 ]{8,16}"></label></div>
+   ${ph('phone', t('phone'), 'autocomplete="off"')}${ph('whatsapp', t('wa'), 'autocomplete="off"')}
    <div class="fld"><label>${t('email')}<input name="email" type="email" required maxlength="120" autocomplete="email"></label></div>
-   <div class="fld"><label>${t('country')}<select name="country" required><option value="">${t('choose')}</option>${COUNTRIES.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label></div>
-   <div class="fld" id="rg" hidden><label>${t('region')}<select name="region"><option value="">${t('choose')}</option>${REGIONS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label></div>
    <div class="fld"><label>${t('address')}<textarea name="address" required minlength="5" maxlength="300" rows="3"></textarea></label></div>
+   <div id="tsw"></div>
    <p>${t('shipping')} : <b id="sh">–</b><br>${t('grand')} : <b id="gt">–</b></p><div id="er"></div>
-   <div class="row"><button class="btn" type="submit">${t('send')}</button><button class="btn alt" type="button" data-a="close">${t('close')}</button></div></form></div>`;
+   <div class="row"><button class="btn cmd" type="submit">${t('send')}</button><button class="btn alt" type="button" data-a="close">${t('close')}</button></div></form></div>`;
+  turnstile();
+}
+function turnstile() {
+  if (!CFG.turnstile) return;
+  const go = () => window.turnstile.render('#tsw', { sitekey: CFG.turnstile, callback: k => { TS = k; } });
+  if (window.turnstile) return go();
+  const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.onload = go; document.head.appendChild(s);
 }
 function recalc() {
   const f = $('#of'); if (!f) return;
-  const c = f.country.value, r = f.region.value; $('#rg').hidden = c !== 'Cameroun'; f.region.required = c === 'Cameroun';
+  const c = f.country.value, r = f.region.value, co = Z.find(z => z.kind === 'country' && z.name === c), rg = Z.find(z => z.kind === 'region' && z.name === r);
+  $('#rg').hidden = c !== 'Cameroun'; f.region.required = c === 'Cameroun';
+  document.querySelectorAll('.dial').forEach(d => { d.textContent = co ? co.dial : '+'; });
   const sub = cart.reduce((a, i) => a + (get(i.id)?.price || 0) * i.qty, 0);
-  const ok = c && (c !== 'Cameroun' || r), s = ok ? ship(c, r) : 0;
-  $('#sh').textContent = ok ? fmt(s) : '–'; $('#gt').textContent = ok ? fmt(sub + s) : '–';
+  const fee = !co ? null : c === 'Cameroun' ? (rg ? rg.fee : null) : co.fee;
+  $('#sh').textContent = fee == null ? '–' : fmt(fee); $('#gt').textContent = fee == null ? '–' : fmt(sub + fee);
 }
+let T0 = 0, TS = '';
 async function submitOrder(f) {
+  if (CFG.turnstile && !TS) return $('#er').innerHTML = `<p class="msg">${t('err')} (anti-robot)</p>`;
   const btn = f.querySelector('[type=submit]'); btn.disabled = true; $('#er').innerHTML = '';
-  const body = { website: f.website.value, customer: Object.fromEntries(['name','phone','whatsapp','email','country','region','address'].map(k => [k, f[k].value.trim()])), items: cart.map(i => ({ id: i.id, qty: i.qty, color: i.color, size: i.size })), lang };
+  const body = { website: f.website.value, customer: Object.fromEntries(['name','phone','whatsapp','email','country','region','address'].map(k => [k, k === 'region' && f.country.value !== 'Cameroun' ? '' : (k === 'phone' || k === 'whatsapp') ? (Z.find(z => z.kind === 'country' && z.name === f.country.value)?.dial || '') + f[k].value.replace(/\D/g, '') : f[k].value.trim()])), el: Date.now() - T0, ts: TS, items: cart.map(i => ({ id: i.id, qty: i.qty, color: i.color, size: i.size })), lang };
   try {
     const r = await fetch('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json(); if (!r.ok) throw new Error(j.error || t('err'));
@@ -158,6 +174,7 @@ document.addEventListener('click', e => {
   else if (a === 'pic') $('#big').src = b.dataset.src;
   else if (a === 'addd') { const id = b.dataset.id; cart = cart.filter(i => i.id !== id); cart.push({ id, qty: num($('#qty')?.value) || 1, color: $('#col')?.value || '', size: $('#siz')?.value || '' }); saveCart(); header(); $('[data-a=go]').disabled = false; b.textContent = '✓'; }
   else if (a === 'go') location.hash = '#/cart';
+  else if (a === 'cmd') { const id = b.dataset.id; if (!inCart(id)) { const p = get(id); cart.push({ id, qty: 1, color: p.colors?.[0] || '', size: p.sizes?.[0] || '' }); } saveCart(); header(); OPEN = true; if (location.hash === '#/cart') cartPage(); else location.hash = '#/cart'; }
   else if (a === 'del') { cart.splice(+b.dataset.n, 1); saveCart(); header(); cartPage(); }
   else if (a === 'checkout') checkout();
   else if (a === 'close') $('#modal').hidden = true;
@@ -179,7 +196,7 @@ document.addEventListener('submit', e => {
 });
 
 /* ---------- Démarrage ---------- */
-async function load() { const { data } = await sb.from('products').select('*').eq('active', true).order('created_at', { ascending: false }); P = data || []; }
+async function load() { const { data, error } = await sb.from('products').select('*').eq('active', true).order('created_at', { ascending: false }); P = data || []; const z = await sb.from('zones').select('*').eq('active', true).order('sort'); Z = z.data || []; if (error) console.warn('Chargement des annonces impossible'); }
 async function route() {
   header(); const h = location.hash.slice(1) || '/';
   if (h.startsWith('/p/')) detail(h.slice(3)); else if (h === '/cart') cartPage(); else if (h === '/legal') legal();

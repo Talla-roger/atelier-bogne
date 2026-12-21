@@ -1,49 +1,60 @@
-# Atelier Bogne – Guide pas à pas (100 % gratuit)
+# Atelier Bogne – Guide (installation et mise à jour)
 
-Contenu : `index.html`, `css/`, `js/` (site + espace admin), `api/order.js` (commande sécurisée), `supabase/schema.sql` (base de données), `vercel.json` (sécurité), `robots.txt`.
+## ⚠️ À faire en premier : sécurité de vos secrets
+L'ancienne version de ce fichier contenait votre mot de passe de base de données. **Changez-le maintenant** : Supabase → Project Settings → Database → *Reset database password*. N'écrivez jamais un mot de passe ou une clé secrète dans un fichier du site ni dans GitHub. Seules les clés « publishable/anon » vont dans `js/config.js`.
 
-## Étape 1 – Supabase (base de données, photos, connexion admin)
-1. Créez un compte sur supabase.com → **New project** (nom : atelier-bogne, choisissez un mot de passe fort, région la plus proche). Attendez 2 minutes.
-2. Menu **SQL Editor** → **New query** → collez tout le contenu de `supabase/schema.sql` → **Run**. (Crée les tables, les règles de sécurité et le dossier photos.)
-3. Menu **Authentication → Users → Add user → Create new user** : votre e-mail + mot de passe fort (cochez *Auto confirm*). Désactivez ensuite les inscriptions publiques : **Authentication → Sign In / Providers → Email** → désactivez *Allow new users to sign up*.
-4. Rendez ce compte administrateur : **SQL Editor** →
-   `insert into admins (user_id) select id from auth.users where email = 'VOTRE_EMAIL';` → Run.
-5. **Project Settings → API** : notez 3 valeurs : *Project URL*, clé **anon public**, clé **service_role** (SECRÈTE, ne la partagez jamais).
+---
+## A. MISE À JOUR de votre site existant (pas à pas)
 
-## Étape 2 – Configurer le site
-Ouvrez `js/config.js` (Bloc-notes) et remplacez : `url` (Project URL), `anon` (clé anon), `whatsapp` (ex. 237677000000), `email`. Mettez à jour les taux de change si besoin. **Ne mettez jamais la clé service_role dans ce fichier.**
+**Étape 1 – Base de données (Supabase)**
+1. supabase.com → votre projet → **SQL Editor → New query**.
+2. Ouvrez `supabase/update_v2.sql` (Bloc-notes), copiez TOUT, collez dans Supabase, cliquez **Run**. Il doit afficher « Success ». Il est relançable sans danger.
+   Il crée : rôles propriétaire/gestionnaire, journal d'activité, zones de livraison (pays/régions activables), droits d'accès, et **rend la double authentification obligatoire**. Votre compte actuel devient *propriétaire*.
+3. **Authentication → Sign In / Providers → Multi-Factor** (ou *Authentication → MFA*) : vérifiez que **TOTP** est activé (*Enroll* et *Verify* sur « Enabled »).
 
-## Étape 3 – GitHub
-1. Compte sur github.com → **New repository** (nom : atelier-bogne, *Private*).
-2. **uploading an existing file** → glissez TOUT le contenu du dossier dézippé (pas le zip) → **Commit changes**.
+**Étape 2 – Remplacer les fichiers sur GitHub**
+1. Dézippez `atelier-bogne.zip`. Votre fichier `js/config.js` contient déjà vos clés : vérifiez-le (url, anon, whatsapp, e-mail).
+2. GitHub → votre dépôt → pour chaque dossier (`api`, `css`, `js`, `js/vendor`, racine) : **Add file → Upload files**, glissez les nouveaux fichiers, **Commit changes**. Les nouveaux fichiers : `api/admin-users.js`, `api/blocked.js`, `js/vendor/supabase.js`. Vous pouvez supprimer l'ancien dossier `supabase/schema.sql` (remplacé par `schema_complet.sql`).
+3. Contrôle : le fichier `vercel.json` doit contenir votre adresse Supabase `hhbzlhwlkhczzakxrpmp.supabase.co` (déjà fait).
 
-## Étape 4 – E-mails de confirmation (Brevo, gratuit 300 e-mails/jour)
-1. Compte sur brevo.com → **Senders & IP → Senders** → ajoutez et validez votre e-mail d'expéditeur.
-2. **SMTP & API → API Keys** → créez une clé et copiez-la.
+**Étape 3 – Variables Vercel**
+Vercel → votre projet → **Settings → Environment Variables**. Vérifiez/ajoutez :
+| Nom | Valeur |
+|---|---|
+| `SUPABASE_URL` | https://hhbzlhwlkhczzakxrpmp.supabase.co |
+| `SUPABASE_SERVICE_KEY` | clé **secret / service_role** (Project Settings → API Keys) |
+| `SITE_URL` | l'adresse exacte de votre site, ex. `https://atelier-bogne.vercel.app` (sans « / » final) |
+| `BREVO_API_KEY`, `SHOP_EMAIL`, `SHOP_WHATSAPP` | comme avant |
+| `IP_SALT` (optionnel) | une phrase aléatoire longue |
+Puis **Deployments → ⋯ → Redeploy** (obligatoire après un changement de variable).
+*Si la création de comptes de gestion échoue avec la nouvelle clé « sb_secret », utilisez à la place la clé « service_role » (onglet *Legacy API keys*).*
 
-## Étape 5 – Vercel (mise en ligne)
-1. Compte sur vercel.com (connexion avec GitHub) → **Add New → Project** → importez `atelier-bogne`.
-2. Avant **Deploy**, ouvrez **Environment Variables** et ajoutez :
-   - `SUPABASE_URL` = Project URL
-   - `SUPABASE_SERVICE_KEY` = clé service_role
-   - `BREVO_API_KEY` = clé Brevo
-   - `SHOP_EMAIL` = e-mail expéditeur validé chez Brevo
-   - `SHOP_WHATSAPP` = numéro sans « + »
-3. **Deploy**. Votre site est en ligne sur `https://atelier-bogne.vercel.app`.
-4. Supabase → **Authentication → URL Configuration** → mettez cette adresse dans *Site URL*.
+**Étape 4 – Première connexion avec double authentification**
+1. Site → pied de page → **Espace privé** → e-mail + mot de passe.
+2. Un QR code s'affiche : scannez-le avec **Google Authenticator / Microsoft Authenticator / Authy**, entrez le code à 6 chiffres. **Notez la clé de secours affichée sous le QR code** et gardez-la hors ligne.
+3. Aux connexions suivantes, le code à 6 chiffres sera demandé.
 
-## Étape 6 – Utiliser le site
-Pied de page → **Espace privé** → connexion → **Annonces → Nouvelle annonce** (3 photos max). Les commandes arrivent dans l'onglet **Commandes**, où vous changez leur statut. Chaque modification du code sur GitHub redéploie le site automatiquement.
+**Étape 5 – Créer un compte de gestion**
+Espace privé → onglet **Équipe** → e-mail + mot de passe provisoire (12 caractères, majuscule, minuscule, chiffre) → Créer. Le gestionnaire se connecte, puis active sa propre double authentification. Vous pouvez à tout moment réinitialiser son mot de passe/2FA ou supprimer son compte.
 
-## WhatsApp automatique (optionnel)
-Le client reçoit toujours l'e-mail et un bouton WhatsApp vers votre service client. L'envoi **automatique** de WhatsApp exige l'API officielle Meta (WhatsApp Business Cloud API) : créez une app sur developers.facebook.com, puis ajoutez `WA_TOKEN` et `WA_PHONE_ID` dans Vercel. Attention : hors fenêtre de 24 h, Meta impose des modèles de message approuvés ; le code envoie un texte simple, à adapter.
+**Étape 6 – Pays et régions de livraison**
+Onglet **Livraison** : décochez un pays ou une région pour le retirer du formulaire de commande ; modifiez les frais si besoin.
 
-## Sécurité mise en place
-- Prix, frais de livraison et stock **recalculés côté serveur** : un client ne peut pas falsifier un prix.
-- Règles RLS Supabase : le public ne peut que lire les annonces actives ; les commandes sont illisibles hors admin ; seul un admin écrit.
-- Protection XSS (tout texte échappé), CSP stricte, HTTPS forcé, anti-clickjacking, piège anti-robot et limite de 5 commandes/minute/IP.
-- `robots.txt` et en-têtes `noai` refusent les robots d'IA (GPTBot, ClaudeBot, CCBot…). C'est une demande de politesse : les robots malveillants peuvent l'ignorer.
-- Mot de passe admin fort, et activez la double authentification sur Supabase, GitHub et Vercel.
+**Étape 7 – Test final**
+Passez une commande test sur le site (formulaire : pays d'abord → indicatif ajouté automatiquement, région seulement pour le Cameroun). Vérifiez l'e-mail reçu et la commande dans l'onglet **Commandes**. Si une erreur s'affiche : Vercel → **Logs** (cherchez « order » ou « orders insert »), et envoyez-moi le message.
 
-## Limites honnêtes
-Aucun site n'est « inpiratable » à 100 %, mais cette architecture suit les bonnes pratiques. Les taux de change sont fixes (à ajuster dans `config.js`). Complétez la page « Mentions légales / CGV ». Le paiement en ligne n'est pas inclus : le règlement se fait avec le service client (on peut ajouter Mobile Money plus tard).
+**Option anti-robots renforcée (gratuit)** : Cloudflare Turnstile (dash.cloudflare.com → Turnstile). Mettez la clé de site dans `js/config.js` (`turnstile`) et la clé secrète dans Vercel (`TURNSTILE_SECRET`). Activez aussi Vercel → **Firewall → Bot Protection** ; en cas d'attaque, **Attack Challenge Mode**.
+
+---
+## B. Nouvelle installation (si vous repartez de zéro)
+1. Supabase : nouveau projet → SQL Editor → collez `supabase/schema_complet.sql` → Run.
+2. Authentication → Users → Add user (cochez *Auto confirm*), puis désactivez les inscriptions publiques.
+3. Rendez ce compte propriétaire : `insert into admins (user_id, email, role) select id, email, 'owner' from auth.users where email = 'VOTRE_EMAIL';`
+4. Suivez ensuite A – étapes 2 à 7 (GitHub, Vercel, variables, connexion).
+
+## Ce qui protège le site
+- **Double authentification obligatoire**, imposée par la base de données (pas seulement par l'écran) ; déconnexion après 15 min d'inactivité ; journal d'activité.
+- Prix, frais, stock, pays/régions et indicatifs **recalculés côté serveur** ; le public ne peut ni lire ni écrire les commandes.
+- Bibliothèque Supabase hébergée sur votre site (aucun script tiers), CSP stricte, HTTPS forcé, anti-clickjacking, limite de 5 commandes/10 min/IP, piège anti-robot, chronomètre anti-script, protection injection (XSS) et formules Excel (CSV).
+- Robots d'IA et outils de copie (GPTBot, ClaudeBot, CCBot, curl…) reçoivent un refus. Les robots malveillants peuvent se déguiser : aucune protection n'est absolue, d'où les couches multiples.
+- Bonnes habitudes : mots de passe uniques et longs, 2FA aussi sur GitHub/Vercel/Supabase, ne jamais partager la clé secrète.
