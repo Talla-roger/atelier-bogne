@@ -1,5 +1,5 @@
 // Changement de statut d'une commande (un seul pas en avant) + notification du client. Admin connecté avec 2FA (aal2).
-const { sendMail, orderMail, statusMail } = require('./_mail.js');
+const { provider, sendMail, orderMail, statusMail } = require('./_mail.js');
 const U = process.env.SUPABASE_URL, K = process.env.SUPABASE_SERVICE_KEY;
 const H = { apikey: K, ...(String(K).startsWith('eyJ') ? { Authorization: 'Bearer ' + K } : {}), 'Content-Type': 'application/json' };
 const bad = (res, m, c = 400) => res.status(c).json({ error: m });
@@ -23,6 +23,10 @@ module.exports = async (req, res) => {
     const adm = await (await api(`/rest/v1/admins?user_id=eq.${me.id}&select=user_id`)).json();
     if (!Array.isArray(adm) || !adm.length) return bad(res, 'Réservé aux administrateurs.', 403);
     const b = req.body || {};
+    if (b.action === 'mailtest') {
+      const r = await sendMail({ to: me.email, name: 'Test', subject: 'Test Atelier Bogne – envoi d\'e-mails', html: '<p>Si vous lisez ce message, l\'envoi d\'e-mails fonctionne.</p>' });
+      return res.json({ ok: r.ok, provider: provider(), to: me.email, error: r.error || null });
+    }
     if (!UUID.test(String(b.id))) return bad(res, 'Commande invalide.');
     const rows = await (await api(`/rest/v1/orders?id=eq.${b.id}&select=*`)).json();
     if (!Array.isArray(rows) || !rows.length) return bad(res, 'Commande introuvable.', 404);

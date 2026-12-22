@@ -112,6 +112,7 @@ function teamTab() {
 }
 function secTab() {
   return `<div class="card2"><h3>Mon compte</h3><p>Double authentification : <b>activée</b> (obligatoire). Déconnexion automatique après 15 minutes d'inactivité.</p><button class="btn alt sm" data-a="chpw">Changer mon mot de passe</button></div>
+  <div class="card2"><h3>Envoi des e-mails</h3><p>Envoie un e-mail de test à votre adresse et indique quel service est utilisé (Gmail ou Brevo).</p><button class="btn alt sm" data-a="mailtest">Tester l'envoi d'e-mails</button></div>
   ${AD.role === 'owner' ? `<div class="card2"><h3>Journal d'activité (100 derniers)</h3><div class="tw"><table><thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Cible</th><th>Détail</th></tr></thead><tbody>${AD.audit.map(a => `<tr><td>${esc(new Date(a.at).toLocaleString())}</td><td>${esc(a.actor_email || 'système')}</td><td>${esc(a.action)}</td><td>${esc(a.target)}</td><td>${esc(a.detail)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
 }
 function prodsTab() {
@@ -156,6 +157,8 @@ window.adminClick = async function (a, b) {
     else if (a === 'ap-edit') prodForm(AD.prods.find(p => p.id === b.dataset.id));
     else if (a === 'ap-del') { if (confirm('Supprimer cette annonce ?')) { const { error } = await sb.from('products').delete().eq('id', b.dataset.id); if (error) throw error; await load(); adminPage(); } }
     else if (a === 'note') { const o = AD.orders.find(x => x.id === b.dataset.id), v = prompt('Note interne (visible seulement par l\'équipe)', o.admin_note || ''); if (v !== null) { const { error } = await sb.from('orders').update({ admin_note: v.slice(0, 1000) }).eq('id', o.id); if (error) throw error; o.admin_note = v.slice(0, 1000); adminRender(); } }
+    else if (a === 'mailtest') { const r = await team({ action: 'mailtest' }, '/api/notify'), p = r.provider || {};
+      alert((r.ok ? '✅ E-mail de test envoyé à ' + r.to + ' (vérifiez aussi les spams).' : '❌ Échec : ' + r.error) + '\n\nService actif : ' + p.active + '\nGMAIL_USER : ' + (p.GMAIL_USER ? 'défini' : 'ABSENT') + '\nGMAIL_APP_PASSWORD : ' + (p.GMAIL_APP_PASSWORD ? 'défini' : 'ABSENT') + '\nBREVO_API_KEY : ' + (p.BREVO_API_KEY ? 'défini' : 'absent') + '\nSHOP_EMAIL : ' + (p.SHOP_EMAIL ? 'défini' : 'absent')); }
     else if (a === 'stats-reset') { if (confirm('Remettre les statistiques à zéro ? Les commandes restent enregistrées ; seuls les compteurs repartent de maintenant.')) { const { error } = await sb.from('settings').upsert({ key: 'stats_reset_at', value: new Date().toISOString() }); if (error) throw error; adminPage(); } }
     else if (a === 'stats-clear') { const { error } = await sb.from('settings').delete().eq('key', 'stats_reset_at'); if (error) throw error; adminPage(); }
     else if (a === 'resend') { const r = await team({ action: 'resend', id: b.dataset.id }, '/api/notify'); alert(r.ok ? 'E-mail envoyé.' : 'Échec : ' + (r.mail?.error || '')); adminPage(); }

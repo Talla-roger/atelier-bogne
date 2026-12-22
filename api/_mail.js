@@ -9,18 +9,22 @@ async function sendGmail({ to, name, subject, html }) {
     const tr = require('nodemailer').createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass } });
     await tr.sendMail({ from: `"Atelier Bogne" <${user}>`, replyTo: user, to: name ? `"${String(name).replace(/["\r\n]/g, '')}" <${to}>` : to, subject, html });
     return { ok: true };
-  } catch (e) { console.error('gmail', e && e.message); return { ok: false, error: ('Gmail : ' + (e && e.message)).slice(0, 200) }; }
+  } catch (e) { console.error('gmail', e && e.message); return { ok: false, error: ('Gmail : ' + (e && e.message) + (/Invalid login|535|Username and Password/i.test(e && e.message) ? ' → mot de passe d\'application incorrect (16 caractères, validation en 2 étapes activée)' : '')).slice(0, 260) }; }
 }
+const provider = () => ({
+  active: process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD ? 'gmail' : process.env.BREVO_API_KEY && process.env.SHOP_EMAIL ? 'brevo' : 'aucun',
+  GMAIL_USER: !!process.env.GMAIL_USER, GMAIL_APP_PASSWORD: !!process.env.GMAIL_APP_PASSWORD, BREVO_API_KEY: !!process.env.BREVO_API_KEY, SHOP_EMAIL: !!process.env.SHOP_EMAIL
+});
 async function sendMail({ to, name, subject, html }) {
   if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) return sendGmail({ to, name, subject, html });
   const key = process.env.BREVO_API_KEY, from = process.env.SHOP_EMAIL;
-  if (!key || !from) return { ok: false, error: 'BREVO_API_KEY ou SHOP_EMAIL manquant dans Vercel' };
+  if (!key || !from) return { ok: false, error: 'Aucun service d\'envoi actif : GMAIL_USER et GMAIL_APP_PASSWORD ne sont pas vus par le serveur (ajoutez-les dans Vercel puis faites Redeploy, et vérifiez que api/_mail.js est à jour sur GitHub)' };
   try {
     const body = { sender: { name: 'Atelier Bogne', email: from }, replyTo: { email: from }, to: [{ email: to, name }], subject, htmlContent: html };
     if (String(to).toLowerCase() !== from.toLowerCase()) body.bcc = [{ email: from }];
     const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': key, 'Content-Type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { console.error('brevo', r.status, JSON.stringify(j)); return { ok: false, error: `Brevo ${r.status} : ${j.message || j.code || 'erreur'}`.slice(0, 200) }; }
+    if (!r.ok) { console.error('brevo', r.status, JSON.stringify(j)); return { ok: false, error: `Brevo ${r.status} : ${j.message || j.code || 'erreur'}${r.status === 401 ? ' → clé API Brevo invalide : créez-la dans SMTP & API → onglet « Clés API » (elle commence par xkeysib-), ou utilisez Gmail' : ''}`.slice(0, 260) }; }
     return { ok: true };
   } catch (e) { console.error('brevo', e && e.message); return { ok: false, error: String(e && e.message).slice(0, 200) }; }
 }
@@ -41,4 +45,4 @@ function statusMail(o, status) {
   const en = o.lang === 'en', s = ST[status]; if (!s) return null;
   return { subject: `${en ? s[1] : s[0]} – ${o.order_no}`, html: wrap(`<h2>${en ? s[1] : s[0]}</h2><p>${en ? 'Hello' : 'Bonjour'} ${esc(o.name)},</p><p>${en ? s[3] : s[2]}</p><p>${en ? 'Order number' : 'Numéro de commande'} : <b>${esc(o.order_no)}</b></p>${table(o)}`) };
 }
-module.exports = { sendMail, orderMail, statusMail };
+module.exports = { provider, sendMail, orderMail, statusMail };
