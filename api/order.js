@@ -1,5 +1,6 @@
 // Fonction serveur Vercel : valide la commande, recalcule les prix, gère le stock, limite les abus, envoie les confirmations.
 const crypto = require('crypto');
+const { sendMail, orderMail } = require('./_mail.js');
 const U = process.env.SUPABASE_URL, K = process.env.SUPABASE_SERVICE_KEY;
 const H = { apikey: K, ...(String(K).startsWith('eyJ') ? { Authorization: 'Bearer ' + K } : {}), 'Content-Type': 'application/json' };
 const REG = ['Adamaoua','Centre','Est','Extrême-Nord','Littoral','Nord','Nord-Ouest','Ouest','Sud','Sud-Ouest'];
@@ -71,19 +72,14 @@ module.exports = async (req, res) => {
     const sub = lines.reduce((a, l) => a + l.price * l.qty, 0);
     const shipping = c.country === 'Cameroun' ? rg.fee : co.fee;
     const total = sub + shipping, no = 'AB-' + new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
-    const ins = await rest('orders', { method: 'POST', body: JSON.stringify({ order_no: no, name: clean(c.name), phone: c.phone, whatsapp: c.whatsapp, email: c.email.toLowerCase(), country: c.country, region: c.region || null, address: clean(c.address), items: lines, subtotal: sub, shipping, total, ip_hash: ipHash }) });
+    const ins = await rest('orders', { method: 'POST', body: JSON.stringify({ order_no: no, lang: b.lang === 'en' ? 'en' : 'fr', name: clean(c.name), phone: c.phone, whatsapp: c.whatsapp, email: c.email.toLowerCase(), country: c.country, region: c.region || null, address: clean(c.address), items: lines, subtotal: sub, shipping, total, ip_hash: ipHash }) });
     if (!ins.ok) { console.error('orders insert', ins.status, await ins.text()); await rollback(); return bad(res, 'Enregistrement impossible.', 500); }
 
     const fc = x => new Intl.NumberFormat('fr-FR').format(x) + ' FCFA';
-    const rows = lines.map(l => `<tr><td>${esc(l.name)} ${esc(l.color)} ${esc(l.size)}</td><td>${l.qty}</td><td>${fc(l.price * l.qty)}</td></tr>`).join('');
-    const html = `<h2>Atelier Bogne – Commande ${esc(no)}</h2><p>Merci ${esc(clean(c.name))} !</p><table border="1" cellpadding="6" style="border-collapse:collapse"><tr><th>Article</th><th>Qté</th><th>Prix</th></tr>${rows}<tr><td colspan="2">Livraison / expédition</td><td>${fc(shipping)}</td></tr><tr><td colspan="2"><b>Total</b></td><td><b>${fc(total)}</b></td></tr></table><p>Service client : WhatsApp +${esc(process.env.SHOP_WHATSAPP)} · ${esc(process.env.SHOP_EMAIL)}</p>`;
     const text = `Atelier Bogne – Commande ${no}\n` + lines.map(l => `${l.qty}x ${l.name} ${l.color} ${l.size} = ${fc(l.price * l.qty)}`).join('\n') + `\nLivraison: ${fc(shipping)}\nTOTAL: ${fc(total)}`;
-    await Promise.allSettled([
-      process.env.BREVO_API_KEY && fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sender: { name: 'Atelier Bogne', email: process.env.SHOP_EMAIL }, to: [{ email: c.email, name: clean(c.name) }], bcc: [{ email: process.env.SHOP_EMAIL }], subject: `Confirmation de commande ${no}`, htmlContent: html }) }),
-      process.env.WA_TOKEN && fetch(`https://graph.facebook.com/v20.0/${process.env.WA_PHONE_ID}/messages`, { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.WA_TOKEN, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messaging_product: 'whatsapp', to: c.whatsapp.replace(/\D/g, ''), type: 'text', text: { body: text } }) })
-    ]);
+    const em = await sendMail({ to: c.email, name: clean(c.name), ...orderMail({ order_no: no, name: clean(c.name), items: lines, shipping, total, lang: b.lang }) });
+    if (process.env.WA_TOKEN) fetch(`https://graph.facebook.com/v20.0/${process.env.WA_PHONE_ID}/messages`, { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.WA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', to: c.whatsapp.replace(/\D/g, ''), type: 'text', text: { body: text } }) }).catch(() => {});
+    await rest(`orders?order_no=eq.${no}`, { method: 'PATCH', body: JSON.stringify({ email_status: em.ok ? 'sent' : 'error: ' + em.error }) }).catch(() => {});
     return res.status(200).json({ ok: true, order_no: no });
   } catch (e) { console.error('order', e && e.message); await rollback(); return bad(res, 'Erreur serveur.', 500); }
 };

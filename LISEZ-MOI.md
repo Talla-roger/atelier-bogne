@@ -1,4 +1,20 @@
-# Atelier Bogne – Guide (installation et mise à jour)
+# Atelier Bogne – Guide
+
+## 🔄 MISE À JOUR v3 (la plus récente) – pas à pas
+1. **Supabase → SQL Editor → New query** : copiez TOUT `supabase/update_v3.sql`, collez, **Run** (« Success »).
+2. **GitHub** : remplacez/ajoutez les fichiers du zip : `index.html`, `css/style.css`, `js/app.js`, `js/admin.js`, **`js/pages.js` (nouveau)**, `api/order.js`, **`api/notify.js` (nouveau)**, **`api/_mail.js` (nouveau)**. Commit changes.
+3. **Vercel** : attendez la fin du déploiement (ou Redeploy). Vérifiez les variables `BREVO_API_KEY`, `SHOP_EMAIL`, `SHOP_WHATSAPP`, `SITE_URL`.
+4. **Si les e-mails ne partent pas** (le site affiche maintenant la vraie cause : onglet Commandes → « ⚠ … » + bouton « Renvoyer l'e-mail ») :
+   - **Brevo → Senders, domains & dedicated IPs → Senders** : l'adresse `SHOP_EMAIL` doit être **validée** (statut vert).
+   - **Brevo → Security → Authorised IPs** : désactivez le blocage des adresses inconnues (Vercel change d'adresse IP, sinon Brevo refuse).
+   - La clé doit être une **clé API** (SMTP & API → API keys), pas la clé SMTP.
+   - Vérifiez les **spams**. Avec une adresse @gmail.com comme expéditeur, les messages arrivent souvent en spam : l'idéal est une adresse sur votre propre domaine, authentifiée dans Brevo.
+5. Testez : commande test → onglet Commandes → changez le statut → le client reçoit un e-mail.
+
+**Nouveautés v3** : en-tête épuré (FR/EN, devise, panier avec compteur) · « Espace privé » dans le pied de page · pied de page complet + pages Mentions légales, CGV, Confidentialité/cookies, Livraison et retours (**complétez les textes entre crochets [ ]** et faites-les relire par un juriste) · le client est prévenu par e-mail à chaque changement de statut · un statut ne peut qu'avancer d'un cran (nouvelle → confirmée → expédiée → livrée ; annulation possible avant la livraison) et c'est imposé par la base de données, donc valable pour tous les comptes · bouton « Réinitialiser les statistiques » (les commandes ne sont pas supprimées) · onglet **Maintenance** (nettoyage des anciennes commandes terminées, du journal, des photos inutilisées).
+
+---
+
 
 ## ⚠️ À faire en premier : sécurité de vos secrets
 L'ancienne version de ce fichier contenait votre mot de passe de base de données. **Changez-le maintenant** : Supabase → Project Settings → Database → *Reset database password*. N'écrivez jamais un mot de passe ou une clé secrète dans un fichier du site ni dans GitHub. Seules les clés « publishable/anon » vont dans `js/config.js`.

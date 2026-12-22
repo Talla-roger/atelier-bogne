@@ -20,7 +20,7 @@ const T = {
  fr: { bracelet:'Bracelet', lang:'Langue', cur:'Devise', cart:'Panier', admin:'Espace privé', type:'Type de bracelet', type_bras:'Bras', type_cheviliere:'Chevillère', type_pour_rien:'Pour reins',
   mat:'Matière', mat_fil:'En fil', mat_acier:'En acier inoxydable', mat_pierre:'En pierre naturelle', mat_argent925:'En argent 925', mat_or:'En or', mat_cuir:'Cuir',
   price:'Prix', min:'Min', max:'Max', gender:'Genre', gen_femme:'Femme', gen_homme:'Homme', gen_enfant:'Enfant', gift:'Idéal cadeau', apply:'Valider', reset:'Réinitialiser',
-  details:'Détails',cmd:'Commander',img:'Photo',instock:'En stock', outstock:'Rupture de stock', add:'Ajouter au panier', remove:'Retirer', empty:'Aucune annonce ne correspond à ces filtres.', color:'Couleur', size:'Taille', qty:'Quantité',
+  details:'Détails',shop:'Boutique',allb:'Tous les bracelets',help:'Service client',lg:'Informations légales',mentions:'Mentions légales',cgv:'Conditions de vente',privacy:'Confidentialité et cookies',delivt:'Livraison et retours',madein:'Créé avec passion au Cameroun',pay:'Règlement convenu avec le service client',cmd:'Commander',img:'Photo',instock:'En stock', outstock:'Rupture de stock', add:'Ajouter au panier', remove:'Retirer', empty:'Aucune annonce ne correspond à ces filtres.', color:'Couleur', size:'Taille', qty:'Quantité',
   order:'Passer la commande', back:'Retour aux annonces', similar:'Annonces similaires', total:'Total', article:'Article', unit:'Prix unitaire', line:'Sous-total', del:'Supprimer', validate:'Valider la commande',
   cartempty:'Votre panier est vide.', name:'Nom complet', phone:"Téléphone (appel)", wa:'Numéro WhatsApp', email:'E-mail', country:'Pays', region:'Région', address:'Adresse de livraison', shipping:'Livraison / expédition', grand:'Total à payer',
   send:'Valider', close:'Fermer', ok:'Commande enregistrée ! Numéro :', okmsg:'Un e-mail de confirmation vous a été envoyé. Gardez votre numéro de commande.', choose:'Choisir…', err:'Une erreur est survenue. Réessayez.',
@@ -28,7 +28,7 @@ const T = {
  en: { bracelet:'Bracelet', lang:'Language', cur:'Currency', cart:'Cart', admin:'Private area', type:'Bracelet type', type_bras:'Wrist', type_cheviliere:'Anklet', type_pour_rien:'Waist',
   mat:'Material', mat_fil:'Thread', mat_acier:'Stainless steel', mat_pierre:'Natural stone', mat_argent925:'925 silver', mat_or:'Gold', mat_cuir:'Leather',
   price:'Price', min:'Min', max:'Max', gender:'Gender', gen_femme:'Women', gen_homme:'Men', gen_enfant:'Kids', gift:'Gift idea', apply:'Apply', reset:'Reset',
-  details:'Details',cmd:'Order now',img:'Photo',instock:'In stock', outstock:'Out of stock', add:'Add to cart', remove:'Remove', empty:'No listing matches these filters.', color:'Color', size:'Size', qty:'Quantity',
+  details:'Details',shop:'Shop',allb:'All bracelets',help:'Customer service',lg:'Legal information',mentions:'Legal notice',cgv:'Terms of sale',privacy:'Privacy and cookies',delivt:'Delivery and returns',madein:'Crafted with passion in Cameroon',pay:'Payment arranged with customer service',cmd:'Order now',img:'Photo',instock:'In stock', outstock:'Out of stock', add:'Add to cart', remove:'Remove', empty:'No listing matches these filters.', color:'Color', size:'Size', qty:'Quantity',
   order:'Place order', back:'Back to listings', similar:'Similar listings', total:'Total', article:'Item', unit:'Unit price', line:'Subtotal', del:'Delete', validate:'Confirm order',
   cartempty:'Your cart is empty.', name:'Full name', phone:'Phone (calls)', wa:'WhatsApp number', email:'Email', country:'Country', region:'Region', address:'Delivery address', shipping:'Delivery / shipping', grand:'Total to pay',
   send:'Confirm', close:'Close', ok:'Order saved! Number:', okmsg:'A confirmation email has been sent. Keep your order number.', choose:'Choose…', err:'Something went wrong. Please retry.',
@@ -49,13 +49,18 @@ const ship = (c, r) => c !== 'Cameroun' ? 10000 : r === 'Littoral' ? 1000 : r ==
 
 /* ---------- Layout ---------- */
 function header() {
-  $('#hd').innerHTML = `<a class="logo" href="#/" aria-label="Atelier Bogne">B</a><a class="nm" href="#/">${t('bracelet')}</a>
-  <nav><select id="sl" aria-label="${t('lang')}"><option value="fr" ${lang==='fr'?'selected':''}>Français</option><option value="en" ${lang==='en'?'selected':''}>English</option></select>
-  <select id="sc" aria-label="${t('cur')}">${Object.entries(CUR).map(([k,v])=>`<option value="${k}" ${k===cur?'selected':''}>${esc(v.n)}</option>`).join('')}</select>
-  <a class="btn sm" href="#/cart">${t('cart')} (${cart.reduce((a,i)=>a+i.qty,0)})</a><a class="btn sm" href="#/admin">${t('admin')}</a></nav>`;
-  $('#ft').innerHTML = `<div class="fg"><div><h4>Atelier Bogne</h4><p>${t('about')}</p></div>
-  <div><h4>${t('contact')}</h4><a href="https://wa.me/${esc(CFG.whatsapp)}" rel="noopener">WhatsApp : +${esc(CFG.whatsapp)}</a><a href="mailto:${esc(CFG.email)}">${esc(CFG.email)}</a><p>${t('deliv')}</p></div>
-  <div><h4>${t('links')}</h4><a href="#/legal">${t('legal')}</a><a href="#/admin">${t('admin')}</a></div></div><p class="mut copy">© 2016–${new Date().getFullYear()} Atelier Bogne. ${t('rights')}</p>`;
+  const SH = { XAF_C: 'FCFA · CEMAC', XAF_W: 'FCFA · UEMOA', USD: 'USD $', CAD: 'CAD $', EUR: 'EUR €' };
+  const n = cart.reduce((a, i) => a + i.qty, 0);
+  $('#hd').innerHTML = `<a class="logo" href="#/" aria-label="Atelier Bogne">B</a><a class="brand" href="#/"><b>Atelier Bogne</b><small>${t('since')}</small></a><a class="nm" href="#/">${t('bracelet')}</a>
+  <div class="tools"><div class="seg" role="group" aria-label="${t('lang')}"><button data-a="lang" data-v="fr" aria-pressed="${lang === 'fr'}">FR</button><button data-a="lang" data-v="en" aria-pressed="${lang === 'en'}">EN</button></div>
+  <select id="sc" aria-label="${t('cur')}">${Object.entries(CUR).map(([k, v]) => `<option value="${k}" title="${esc(v.n)}" ${k === cur ? 'selected' : ''}>${SH[k]}</option>`).join('')}</select>
+  <a class="cartb" href="#/cart" aria-label="${t('cart')} (${n})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>${n ? `<span class="cnt">${n}</span>` : ''}</a></div>`;
+  const wa = `https://wa.me/${esc(CFG.whatsapp)}`;
+  $('#ft').innerHTML = `<div class="fg"><div><a class="logo fl" href="#/" aria-label="Atelier Bogne">B</a><h4>Atelier Bogne</h4><p>${t('about')}</p><p class="sm-t">${t('since')} · Cameroun</p></div>
+  <div><h4>${t('shop')}</h4><a href="#/">${t('allb')}</a><a href="#/cart">${t('cart')}</a><a href="#/delivery">${t('delivt')}</a></div>
+  <div><h4>${t('help')}</h4><a href="${wa}" rel="noopener">WhatsApp : +${esc(CFG.whatsapp)}</a><a href="mailto:${esc(CFG.email)}">${esc(CFG.email)}</a><p class="sm-t">${t('pay')}</p></div>
+  <div><h4>${t('lg')}</h4><a href="#/mentions">${t('mentions')}</a><a href="#/cgv">${t('cgv')}</a><a href="#/privacy">${t('privacy')}</a><a href="#/delivery">${t('delivt')}</a></div></div>
+  <div class="fbot"><span>© 2016–${new Date().getFullYear()} Atelier Bogne. ${t('rights')}</span><span>${t('madein')}</span><a href="#/admin">${t('admin')}</a></div>`;
   document.documentElement.lang = lang;
 }
 
@@ -112,10 +117,15 @@ function cartPage() {
    <p class="tot">${t('total')} : ${fmt(sum)}</p><div class="row"><button class="btn" data-a="checkout">${t('validate')}</button><a class="btn alt" href="#/">${t('back')}</a></div></div>`;
   if (OPEN) { OPEN = false; checkout(); }
 }
-function legal() {
-  $('#app').innerHTML = `<div class="wrap"><h1>${t('legal')}</h1><p><b>Atelier Bogne</b> – Cameroun – ${esc(CFG.email)}</p>
-  <p>Les données saisies lors d'une commande (nom, téléphone, e-mail, adresse) servent uniquement au traitement et à la livraison de la commande. Elles ne sont jamais vendues. Pour les consulter ou les supprimer, écrivez-nous.</p>
-  <p>Paiement à la livraison/convenu avec le service client. Les articles en rupture ne peuvent pas être commandés. Complétez ce texte avec vos conditions de vente et de retour.</p></div>`;
+function page(k) {
+  const d = PG[lang][k] || PG.fr[k];
+  let h = d.h.replace(/\{\{email\}\}/g, esc(CFG.email)).replace(/\{\{wa\}\}/g, esc(CFG.whatsapp));
+  if (k === 'delivery') h = h.replace('<h2>Délais', zoneTable() + '<h2>Délais').replace('<h2>Lead times', zoneTable() + '<h2>Lead times');
+  $('#app').innerHTML = `<div class="wrap prose"><h1>${esc(d.t)}</h1>${h}<p class="sm-t">${lang === 'fr' ? 'Dernière mise à jour : décembre 2026' : 'Last updated: December 2026'}</p></div>`;
+}
+function zoneTable() {
+  const row = z => `<tr><td>${esc(z.name)}</td><td>${z.fee == null ? '' : esc(fmt(z.fee))}</td></tr>`;
+  return `<div class="tw"><table><thead><tr><th>${t('country')} / ${t('region')}</th><th>${t('shipping')}</th></tr></thead><tbody>${Z.filter(z => z.kind === 'country' && z.fee != null).map(row).join('')}${Z.filter(z => z.kind === 'region').map(z => row({ ...z, name: 'Cameroun – ' + z.name })).join('')}</tbody></table></div>`;
 }
 
 /* ---------- Commande ---------- */
@@ -173,6 +183,7 @@ document.addEventListener('click', e => {
   else if (a === 'reset') { F = { type:[], mat:[], gen:[], gift:false, min:'', max:'' }; home(); }
   else if (a === 'pic') $('#big').src = b.dataset.src;
   else if (a === 'addd') { const id = b.dataset.id; cart = cart.filter(i => i.id !== id); cart.push({ id, qty: num($('#qty')?.value) || 1, color: $('#col')?.value || '', size: $('#siz')?.value || '' }); saveCart(); header(); $('[data-a=go]').disabled = false; b.textContent = '✓'; }
+  else if (a === 'lang') { lang = b.dataset.v; sv('lang', lang); route(); }
   else if (a === 'go') location.hash = '#/cart';
   else if (a === 'cmd') { const id = b.dataset.id; if (!inCart(id)) { const p = get(id); cart.push({ id, qty: 1, color: p.colors?.[0] || '', size: p.sizes?.[0] || '' }); } saveCart(); header(); OPEN = true; if (location.hash === '#/cart') cartPage(); else location.hash = '#/cart'; }
   else if (a === 'del') { cart.splice(+b.dataset.n, 1); saveCart(); header(); cartPage(); }
@@ -199,7 +210,7 @@ document.addEventListener('submit', e => {
 async function load() { const { data, error } = await sb.from('products').select('*').eq('active', true).order('created_at', { ascending: false }); P = data || []; const z = await sb.from('zones').select('*').eq('active', true).order('sort'); Z = z.data || []; if (error) console.warn('Chargement des annonces impossible'); }
 async function route() {
   header(); const h = location.hash.slice(1) || '/';
-  if (h.startsWith('/p/')) detail(h.slice(3)); else if (h === '/cart') cartPage(); else if (h === '/legal') legal();
+  if (h.startsWith('/p/')) detail(h.slice(3)); else if (h === '/cart') cartPage(); else if (h === '/legal') page('mentions'); else if (PG.fr[h.slice(1)]) page(h.slice(1));
   else if (h === '/admin') window.adminPage ? window.adminPage() : 0; else home();
 }
 window.addEventListener('hashchange', () => { $('#modal').hidden = true; route(); scrollTo(0, 0); });

@@ -1,6 +1,6 @@
 'use strict';
 /* Espace privé. La vraie sécurité est dans Supabase (RLS + double authentification obligatoire aal2), pas dans ce fichier. */
-let AD = { tab: 'dash', prods: [], orders: [], zones: [], team: [], audit: [], edit: null, role: 'manager', q: '', st: '', on: false, factor: null };
+let AD = { reset: null, cnt: {}, tab: 'dash', prods: [], orders: [], zones: [], team: [], audit: [], edit: null, role: 'manager', q: '', st: '', on: false, factor: null };
 const STAT = ['new','confirmed','shipped','delivered','cancelled'];
 const SL = { new:'Nouvelle', confirmed:'Confirmée', shipped:'Expédiée', delivered:'Livrée', cancelled:'Annulée' };
 const TYPES = ['bras','cheviliere','pour_rien'], GENS = ['femme','homme','enfant'];
@@ -27,6 +27,9 @@ window.adminPage = async function () {
   const q = [sb.from('products').select('*').order('created_at', { ascending: false }), sb.from('orders').select('*').order('created_at', { ascending: false }).limit(1000), sb.from('zones').select('*').order('sort')];
   if (AD.role === 'owner') q.push(sb.from('admins').select('*').order('created_at'), sb.from('audit_log').select('*').order('at', { ascending: false }).limit(100));
   const r = await Promise.all(q);
+  const st = await sb.from('settings').select('value').eq('key', 'stats_reset_at').maybeSingle(); AD.reset = st.data?.value ? new Date(st.data.value) : null;
+  if (AD.role === 'owner') { const c = (tb, f) => { let x = sb.from(tb).select('*', { count: 'exact', head: true }); return f ? f(x) : x; };
+    const [a1, a2, a3] = await Promise.all([c('orders'), c('orders', x => x.in('status', ['delivered', 'cancelled'])), c('audit_log')]); AD.cnt = { orders: a1.count || 0, closed: a2.count || 0, audit: a3.count || 0 }; }
   AD.prods = r[0].data || []; AD.orders = r[1].data || []; AD.zones = r[2].data || []; AD.team = r[3]?.data || []; AD.audit = r[4]?.data || [];
   AD.on = true; bump(); adminRender();
 };
@@ -53,7 +56,7 @@ async function mfaView(verify) {
 
 /* ---------- Tableau de bord ---------- */
 function dash() {
-  const O = AD.orders, ok = O.filter(o => o.status !== 'cancelled'), t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const O = AD.orders.filter(o => !AD.reset || new Date(o.created_at) >= AD.reset), ok = O.filter(o => o.status !== 'cancelled'), t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const ago = n => new Date(Date.now() - n * 864e5), at = o => new Date(o.created_at);
   const td = ok.filter(o => at(o) >= t0), m30 = ok.filter(o => at(o) >= ago(30)), m7 = ok.filter(o => at(o) >= ago(7));
   const act = AD.prods.filter(p => p.active), out = act.filter(p => p.stock < 1), low = act.filter(p => p.stock > 0 && p.stock < 3);
@@ -67,7 +70,7 @@ function dash() {
   const tp = {}; ok.forEach(o => (o.items || []).forEach(i => { const x = tp[i.name] = tp[i.name] || { q: 0, s: 0 }; x.q += i.qty; x.s += i.qty * i.price; }));
   const top = Object.entries(tp).sort((a, b) => b[1].q - a[1].q).slice(0, 6), mxq = Math.max(1, ...top.map(x => x[1].q));
   const kp = (b, l, c) => `<div class="kp"><b>${b}</b>${l}${c ? `<span class="sm-t">${c}</span>` : ''}</div>`;
-  return `<div class="kpi">${kp(esc(fmt(sum(td))), "Ventes aujourd'hui", td.length + ' commande(s)')}${kp(esc(fmt(sum(m7))), '7 derniers jours', m7.length + ' commande(s)')}${kp(esc(fmt(sum(m30))), '30 derniers jours', m30.length + ' commande(s)')}${kp(esc(fmt(sum(ok))), "Chiffre d'affaires total", ok.length + ' commande(s)')}
+  return `${AD.role === 'owner' ? `<div class="tb"><span class="sm-t">${AD.reset ? 'Statistiques comptées depuis le ' + esc(AD.reset.toLocaleString()) : 'Statistiques : depuis le début'}</span><button class="btn alt sm" data-a="stats-reset">Réinitialiser les statistiques</button>${AD.reset ? '<button class="btn alt sm" data-a="stats-clear">Tout réafficher</button>' : ''}</div>` : ''}<div class="kpi">${kp(esc(fmt(sum(td))), "Ventes aujourd'hui", td.length + ' commande(s)')}${kp(esc(fmt(sum(m7))), '7 derniers jours', m7.length + ' commande(s)')}${kp(esc(fmt(sum(m30))), '30 derniers jours', m30.length + ' commande(s)')}${kp(esc(fmt(sum(ok))), "Chiffre d'affaires total", ok.length + ' commande(s)')}
   ${kp(esc(fmt(ok.length ? sum(ok) / ok.length : 0)), 'Panier moyen')}${kp(cnt('new'), 'Nouvelles commandes', cnt('confirmed') + ' confirmée(s) · ' + cnt('shipped') + ' expédiée(s)')}${kp(act.length, 'Annonces actives', AD.prods.length - act.length + ' masquée(s)')}${kp(esc(fmt(val)), 'Valeur du stock')}</div>
   <div class="two"><div class="card2"><h3>Ventes – 14 derniers jours</h3>${chart}</div>
   <div class="card2"><h3>Alertes stock</h3>${out.length + low.length ? `<ul>${out.map(p => `<li class="warn">Rupture : ${esc(p.name)}</li>`).join('')}${low.map(p => `<li>Stock bas (${p.stock}) : ${esc(p.name)}</li>`).join('')}</ul>` : '<p>Aucune alerte.</p>'}</div></div>
@@ -76,13 +79,26 @@ function dash() {
   <div class="card2"><h3>Commandes par statut</h3>${STAT.map(s => `<p><span class="badge ${s}">${SL[s]}</span> ${cnt(s)}</p>`).join('')}</div></div>
   <div class="card2"><h3>Dernières commandes</h3><div class="tw"><table><tbody>${O.slice(0, 6).map(o => `<tr><td>${esc(o.order_no)}</td><td>${esc(o.name)}</td><td>${esc(o.country)}</td><td>${esc(fmt(o.total))}</td><td><span class="badge ${esc(o.status)}">${SL[o.status] || ''}</span></td></tr>`).join('')}</tbody></table></div></div>`;
 }
+const FLOW = ['new', 'confirmed', 'shipped', 'delivered'];
+function nextOpts(o) {
+  const i = FLOW.indexOf(o.status), nx = i >= 0 && i < 3 ? [FLOW[i + 1]] : [], can = ['new', 'confirmed', 'shipped'].includes(o.status) ? ['cancelled'] : [];
+  if (!nx.length && !can.length) return `<span class="badge ${esc(o.status)}">${SL[o.status] || ''}</span>`;
+  return `<select data-os="${esc(o.id)}" aria-label="Statut"><option value="">${SL[o.status]} (actuel)</option>${[...nx, ...can].map(v => `<option value="${v}">→ ${SL[v]}</option>`).join('')}</select>`;
+}
+function maintTab() {
+  const c = AD.cnt, per = id => `<select id="${id}" aria-label="Ancienneté"><option value="90">+ de 90 jours</option><option value="180">+ de 180 jours</option><option value="365" selected>+ de 1 an</option></select>`;
+  return `<p>Réservé au propriétaire. Les suppressions sont <b>définitives</b> : exportez d'abord les commandes en CSV (onglet Commandes). Chaque nettoyage est inscrit dans le journal.</p>
+  <div class="two"><div class="card2"><h3>Commandes terminées</h3><p>${c.orders} commande(s) au total, dont ${c.closed} livrée(s) ou annulée(s). Les commandes en cours ne sont jamais supprimées.</p><div class="tb">${per('po')}<button class="btn alt sm" data-a="purge-orders">Supprimer les commandes livrées/annulées</button></div></div>
+  <div class="card2"><h3>Journal d'activité</h3><p>${c.audit} ligne(s).</p><div class="tb">${per('pa')}<button class="btn alt sm" data-a="purge-audit">Supprimer les anciennes lignes</button></div></div></div>
+  <div class="card2"><h3>Photos inutilisées</h3><p>Supprime du stockage les photos qui ne sont plus rattachées à aucune annonce (anciennes photos remplacées, annonces supprimées).</p><button class="btn alt sm" data-a="purge-photos">Nettoyer les photos</button></div>`;
+}
 function ordersTab() {
   const rows = AD.orders.filter(o => (!AD.st || o.status === AD.st) && (!AD.q || [o.order_no, o.name, o.phone, o.email, o.country, o.region].join(' ').toLowerCase().includes(AD.q)));
   return `<div class="tb"><input id="oq" type="search" placeholder="Rechercher (n°, nom, tél, e-mail…)" value="${esc(AD.q)}" aria-label="Rechercher"><select id="of2" aria-label="Statut"><option value="">Tous les statuts</option>${opt(STAT, AD.st, v => SL[v])}</select><button class="btn alt sm" data-a="csv">Exporter CSV</button></div>
   <div class="tw"><table><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Contact</th><th>Livraison</th><th>Articles</th><th>Total</th><th>Statut</th></tr></thead><tbody>${rows.map(o => `<tr><td>${esc(o.order_no)}</td><td>${esc(new Date(o.created_at).toLocaleString())}</td><td>${esc(o.name)}</td>
   <td>${esc(o.phone)}<br><a href="https://wa.me/${esc(String(o.whatsapp).replace(/\D/g, ''))}" rel="noopener">WhatsApp</a><br>${esc(o.email)}</td><td>${esc(o.country)} ${esc(o.region || '')}<br>${esc(o.address)}</td>
   <td>${(o.items || []).map(i => `${esc(i.qty)}× ${esc(i.name)} ${esc(i.color || '')} ${esc(i.size || '')}`).join('<br>')}</td><td>${esc(fmt(o.total))}<br><span class="sm-t">dont livraison ${esc(fmt(o.shipping))}</span></td>
-  <td><select data-os="${esc(o.id)}">${opt(STAT, o.status, v => SL[v])}</select><br><button class="btn alt sm" data-a="note" data-id="${esc(o.id)}">Note</button>${o.admin_note ? `<br><span class="sm-t">${esc(o.admin_note)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>${rows.length ? '' : '<p>Aucune commande.</p>'}`;
+  <td>${nextOpts(o)}<br><span class="sm-t" title="${esc(o.email_status || '')}">${o.email_status === 'sent' ? '✉ e-mail envoyé' : o.email_status ? '⚠ ' + esc(o.email_status) : ''}</span>${o.email_status && o.email_status !== 'sent' ? `<br><button class="btn alt sm" data-a="resend" data-id="${esc(o.id)}">Renvoyer l'e-mail</button>` : ''}<br><button class="btn alt sm" data-a="note" data-id="${esc(o.id)}">Note</button>${o.admin_note ? `<br><span class="sm-t">${esc(o.admin_note)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>${rows.length ? '' : '<p>Aucune commande.</p>'}`;
 }
 function zonesTab() {
   const tbl = (k, ti) => `<div class="card2"><h3>${ti}</h3><div class="tw"><table><thead><tr><th>Actif</th><th>Nom</th><th>${k === 'country' ? 'Indicatif' : ''}</th><th>Frais (FCFA)</th></tr></thead><tbody>${AD.zones.filter(z => z.kind === k).map(z => `<tr><td><input type="checkbox" data-zt="active" data-z="${esc(k + '|' + z.name)}" ${z.active ? 'checked' : ''} aria-label="Activer ${esc(z.name)}"></td><td>${esc(z.name)}</td><td>${esc(z.dial || '')}</td>
@@ -103,8 +119,8 @@ function prodsTab() {
   <td><button class="btn alt sm" data-a="ap-edit" data-id="${esc(p.id)}">Modifier</button> <button class="btn alt sm" data-a="ap-del" data-id="${esc(p.id)}">Supprimer</button></td></tr>`).join('')}</tbody></table></div>`;
 }
 function adminRender() {
-  const n = AD.orders.filter(o => o.status === 'new').length, T_ = [['dash', 'Tableau de bord'], ['prod', 'Annonces'], ['ord', 'Commandes' + (n ? ` (${n})` : '')], ['zone', 'Livraison'], ...(AD.role === 'owner' ? [['team', 'Équipe']] : []), ['sec', 'Sécurité']];
-  const body = { dash, prod: prodsTab, ord: ordersTab, zone: zonesTab, team: teamTab, sec: secTab }[AD.tab]();
+  const n = AD.orders.filter(o => o.status === 'new').length, T_ = [['dash', 'Tableau de bord'], ['prod', 'Annonces'], ['ord', 'Commandes' + (n ? ` (${n})` : '')], ['zone', 'Livraison'], ...(AD.role === 'owner' ? [['team', 'Équipe'], ['maint', 'Maintenance']] : []), ['sec', 'Sécurité']];
+  const body = { dash, prod: prodsTab, ord: ordersTab, zone: zonesTab, maint: maintTab, team: teamTab, sec: secTab }[AD.tab]();
   $('#app').innerHTML = `<div class="wrap"><div class="tabs">${T_.map(([k, l]) => `<button class="btn ${AD.tab === k ? '' : 'alt'} sm" data-a="at-${k}">${esc(l)}</button>`).join('')}<button class="btn alt sm" data-a="logout">Déconnexion</button></div>${body}</div>`;
 }
 function prodForm(p) {
@@ -126,9 +142,9 @@ function prodForm(p) {
   <div class="row"><button class="btn cmd">Enregistrer</button><button class="btn alt" type="button" data-a="close">Fermer</button></div></form></div>`;
 }
 const list = s => s.split(',').map(x => x.trim()).filter(Boolean).slice(0, 20);
-async function team(body) {
+async function team(body, url = '/api/admin-users') {
   const { data: { session } } = await sb.auth.getSession();
-  const r = await fetch('/api/admin-users', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Erreur'); return j;
 }
 const cell = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
@@ -140,6 +156,16 @@ window.adminClick = async function (a, b) {
     else if (a === 'ap-edit') prodForm(AD.prods.find(p => p.id === b.dataset.id));
     else if (a === 'ap-del') { if (confirm('Supprimer cette annonce ?')) { const { error } = await sb.from('products').delete().eq('id', b.dataset.id); if (error) throw error; await load(); adminPage(); } }
     else if (a === 'note') { const o = AD.orders.find(x => x.id === b.dataset.id), v = prompt('Note interne (visible seulement par l\'équipe)', o.admin_note || ''); if (v !== null) { const { error } = await sb.from('orders').update({ admin_note: v.slice(0, 1000) }).eq('id', o.id); if (error) throw error; o.admin_note = v.slice(0, 1000); adminRender(); } }
+    else if (a === 'stats-reset') { if (confirm('Remettre les statistiques à zéro ? Les commandes restent enregistrées ; seuls les compteurs repartent de maintenant.')) { const { error } = await sb.from('settings').upsert({ key: 'stats_reset_at', value: new Date().toISOString() }); if (error) throw error; adminPage(); } }
+    else if (a === 'stats-clear') { const { error } = await sb.from('settings').delete().eq('key', 'stats_reset_at'); if (error) throw error; adminPage(); }
+    else if (a === 'resend') { const r = await team({ action: 'resend', id: b.dataset.id }, '/api/notify'); alert(r.ok ? 'E-mail envoyé.' : 'Échec : ' + (r.mail?.error || '')); adminPage(); }
+    else if (a === 'purge-orders' || a === 'purge-audit') { const d = parseInt($(a === 'purge-orders' ? '#po' : '#pa').value, 10); if (confirm('Suppression DÉFINITIVE. Continuer ?')) { const { data, error } = await sb.rpc(a === 'purge-orders' ? 'purge_orders' : 'purge_audit', { days: d }); if (error) throw error; alert(data + ' ligne(s) supprimée(s).'); AD.tab = 'maint'; adminPage(); } }
+    else if (a === 'purge-photos') {
+      const { data: fl, error } = await sb.storage.from('products').list('', { limit: 1000 }); if (error) throw error;
+      const used = new Set(AD.prods.flatMap(p => p.images || []).map(u => u.split('/').pop())), old = (fl || []).filter(f => f.name !== '.emptyFolderPlaceholder' && !used.has(f.name)).map(f => f.name);
+      if (!old.length) return alert('Aucune photo inutilisée.');
+      if (confirm(old.length + ' photo(s) inutilisée(s) seront supprimées. Continuer ?')) { const r = await sb.storage.from('products').remove(old); if (r.error) throw r.error; alert('Photos supprimées : ' + old.length); }
+    }
     else if (a === 'csv') {
       const H = ['N°','Date','Nom','Téléphone','WhatsApp','E-mail','Pays','Région','Adresse','Articles','Livraison','Total','Statut'];
       const L = AD.orders.map(o => [o.order_no, o.created_at, o.name, o.phone, o.whatsapp, o.email, o.country, o.region, o.address, (o.items || []).map(i => `${i.qty}x ${i.name} ${i.color} ${i.size}`).join(' | '), o.shipping, o.total, SL[o.status]].map(cell).join(';'));
@@ -154,7 +180,12 @@ window.adminClick = async function (a, b) {
 document.addEventListener('change', async e => {
   const x = e.target;
   try {
-    if (x.dataset.os) { const { error } = await sb.from('orders').update({ status: x.value }).eq('id', x.dataset.os); if (error) throw error; AD.orders.find(o => o.id === x.dataset.os).status = x.value; }
+    if (x.dataset.os) {
+      if (!x.value) return; const o = AD.orders.find(o => o.id === x.dataset.os);
+      if (!confirm(`Passer la commande ${o.order_no} à « ${SL[x.value]} » ?\nLe client sera prévenu par e-mail. Cette étape est irréversible.`)) return adminRender();
+      const r = await team({ action: 'status', id: o.id, status: x.value }, '/api/notify');
+      alert('Statut mis à jour.\n' + (r.mail?.ok ? 'E-mail envoyé au client.' : 'E-mail NON envoyé : ' + (r.mail?.error || 'erreur'))); adminPage();
+    }
     else if (x.dataset.zt) { const [k, n] = x.dataset.z.split('|'), v = x.dataset.zt === 'active' ? { active: x.checked } : { fee: Math.max(0, parseInt(x.value, 10) || 0) };
       const { error } = await sb.from('zones').update(v).eq('kind', k).eq('name', n); if (error) throw error; Object.assign(AD.zones.find(z => z.kind === k && z.name === n), v); await load(); }
     else if (x.id === 'oq') { AD.q = x.value.trim().toLowerCase(); adminRender(); $('#oq')?.focus(); }
