@@ -2,7 +2,17 @@
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fc = x => new Intl.NumberFormat('fr-FR').format(x) + ' FCFA';
 
+// Option recommandée sans nom de domaine : envoi direct par Gmail (mot de passe d'application). Sinon Brevo.
+async function sendGmail({ to, name, subject, html }) {
+  try {
+    const user = process.env.GMAIL_USER, pass = String(process.env.GMAIL_APP_PASSWORD).replace(/\s/g, '');
+    const tr = require('nodemailer').createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass } });
+    await tr.sendMail({ from: `"Atelier Bogne" <${user}>`, replyTo: user, to: name ? `"${String(name).replace(/["\r\n]/g, '')}" <${to}>` : to, subject, html });
+    return { ok: true };
+  } catch (e) { console.error('gmail', e && e.message); return { ok: false, error: ('Gmail : ' + (e && e.message)).slice(0, 200) }; }
+}
 async function sendMail({ to, name, subject, html }) {
+  if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) return sendGmail({ to, name, subject, html });
   const key = process.env.BREVO_API_KEY, from = process.env.SHOP_EMAIL;
   if (!key || !from) return { ok: false, error: 'BREVO_API_KEY ou SHOP_EMAIL manquant dans Vercel' };
   try {

@@ -80,6 +80,6 @@ module.exports = async (req, res) => {
     const em = await sendMail({ to: c.email, name: clean(c.name), ...orderMail({ order_no: no, name: clean(c.name), items: lines, shipping, total, lang: b.lang }) });
     if (process.env.WA_TOKEN) fetch(`https://graph.facebook.com/v20.0/${process.env.WA_PHONE_ID}/messages`, { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.WA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', to: c.whatsapp.replace(/\D/g, ''), type: 'text', text: { body: text } }) }).catch(() => {});
     await rest(`orders?order_no=eq.${no}`, { method: 'PATCH', body: JSON.stringify({ email_status: em.ok ? 'sent' : 'error: ' + em.error }) }).catch(() => {});
-    return res.status(200).json({ ok: true, order_no: no });
+    return res.status(200).json({ ok: true, order_no: no, mail: !!em.ok });
   } catch (e) { console.error('order', e && e.message); await rollback(); return bad(res, 'Erreur serveur.', 500); }
 };

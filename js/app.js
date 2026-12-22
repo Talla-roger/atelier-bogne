@@ -23,7 +23,7 @@ const T = {
   details:'Détails',shop:'Boutique',allb:'Tous les bracelets',help:'Service client',lg:'Informations légales',mentions:'Mentions légales',cgv:'Conditions de vente',privacy:'Confidentialité et cookies',delivt:'Livraison et retours',madein:'Créé avec passion au Cameroun',pay:'Règlement convenu avec le service client',cmd:'Commander',img:'Photo',instock:'En stock', outstock:'Rupture de stock', add:'Ajouter au panier', remove:'Retirer', empty:'Aucune annonce ne correspond à ces filtres.', color:'Couleur', size:'Taille', qty:'Quantité',
   order:'Passer la commande', back:'Retour aux annonces', similar:'Annonces similaires', total:'Total', article:'Article', unit:'Prix unitaire', line:'Sous-total', del:'Supprimer', validate:'Valider la commande',
   cartempty:'Votre panier est vide.', name:'Nom complet', phone:"Téléphone (appel)", wa:'Numéro WhatsApp', email:'E-mail', country:'Pays', region:'Région', address:'Adresse de livraison', shipping:'Livraison / expédition', grand:'Total à payer',
-  send:'Valider', close:'Fermer', ok:'Commande enregistrée ! Numéro :', okmsg:'Un e-mail de confirmation vous a été envoyé. Gardez votre numéro de commande.', choose:'Choisir…', err:'Une erreur est survenue. Réessayez.',
+  send:'Valider', close:'Fermer', ok:'Commande enregistrée ! Numéro :', okmsg2:'Votre commande est bien enregistrée. Notre équipe vous contacte très vite par WhatsApp. Gardez votre numéro de commande.',okmsg:'Un e-mail de confirmation vous a été envoyé. Gardez votre numéro de commande.', choose:'Choisir…', err:'Une erreur est survenue. Réessayez.',
   tag:'Bracelets d\'exception, façonnés à la main au Cameroun.',since:'Depuis 2016',about:'Bijoux artisanaux créés au Cameroun depuis 2016.', contact:'Service client', links:'Informations', legal:'Mentions légales, CGV et confidentialité', rights:'Tous droits réservés.', deliv:'Livraison : Littoral 1 000 FCFA · Centre 1 500 FCFA · autres régions 2 000 FCFA · international 10 000 FCFA.' },
  en: { bracelet:'Bracelet', lang:'Language', cur:'Currency', cart:'Cart', admin:'Private area', type:'Bracelet type', type_bras:'Wrist', type_cheviliere:'Anklet', type_pour_rien:'Waist',
   mat:'Material', mat_fil:'Thread', mat_acier:'Stainless steel', mat_pierre:'Natural stone', mat_argent925:'925 silver', mat_or:'Gold', mat_cuir:'Leather',
@@ -31,7 +31,7 @@ const T = {
   details:'Details',shop:'Shop',allb:'All bracelets',help:'Customer service',lg:'Legal information',mentions:'Legal notice',cgv:'Terms of sale',privacy:'Privacy and cookies',delivt:'Delivery and returns',madein:'Crafted with passion in Cameroon',pay:'Payment arranged with customer service',cmd:'Order now',img:'Photo',instock:'In stock', outstock:'Out of stock', add:'Add to cart', remove:'Remove', empty:'No listing matches these filters.', color:'Color', size:'Size', qty:'Quantity',
   order:'Place order', back:'Back to listings', similar:'Similar listings', total:'Total', article:'Item', unit:'Unit price', line:'Subtotal', del:'Delete', validate:'Confirm order',
   cartempty:'Your cart is empty.', name:'Full name', phone:'Phone (calls)', wa:'WhatsApp number', email:'Email', country:'Country', region:'Region', address:'Delivery address', shipping:'Delivery / shipping', grand:'Total to pay',
-  send:'Confirm', close:'Close', ok:'Order saved! Number:', okmsg:'A confirmation email has been sent. Keep your order number.', choose:'Choose…', err:'Something went wrong. Please retry.',
+  send:'Confirm', close:'Close', ok:'Order saved! Number:', okmsg2:'Your order is saved. Our team will contact you shortly on WhatsApp. Keep your order number.',okmsg:'A confirmation email has been sent. Keep your order number.', choose:'Choose…', err:'Something went wrong. Please retry.',
   tag:'Exceptional bracelets, handcrafted in Cameroon.',since:'Since 2016',about:'Handmade jewelry crafted in Cameroon since 2016.', contact:'Customer service', links:'Information', legal:'Legal notice, terms and privacy', rights:'All rights reserved.', deliv:'Delivery: Littoral 1,000 FCFA · Centre 1,500 FCFA · other regions 2,000 FCFA · international 10,000 FCFA.' }
 };
 let Z = [], OPEN = false;
@@ -171,7 +171,7 @@ async function submitOrder(f) {
     const j = await r.json(); if (!r.ok) throw new Error(j.error || t('err'));
     cart = []; saveCart(); header();
     const wa = `https://wa.me/${esc(CFG.whatsapp)}?text=${encodeURIComponent('Commande ' + j.order_no)}`;
-    $('#modal .box').innerHTML = `<h2>${t('ok')} ${esc(j.order_no)}</h2><p class="msg g">${t('okmsg')}</p><a class="btn" href="${wa}" rel="noopener">WhatsApp</a> <button class="btn alt" data-a="close">${t('close')}</button>`;
+    $('#modal .box').innerHTML = `<h2>${t('ok')} ${esc(j.order_no)}</h2><p class="msg g">${t(j.mail ? 'okmsg' : 'okmsg2')}</p><a class="btn" href="${wa}" rel="noopener">WhatsApp</a> <button class="btn alt" data-a="close">${t('close')}</button>`;
     await load();
   } catch (e) { $('#er').innerHTML = `<p class="msg">${esc(e.message || t('err'))}</p>`; btn.disabled = false; }
 }
